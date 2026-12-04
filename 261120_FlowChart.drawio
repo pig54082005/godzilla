@@ -1,6 +1,6 @@
 <mxfile host="Electron">
   <diagram name="第 1 页" id="WN5Dcbt59MyckbkbdKZG">
-    <mxGraphModel dx="4416" dy="2989" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="0" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" background="light-dark(#ffffff, #121212)" math="0" shadow="0">
+    <mxGraphModel dx="2473" dy="1667" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="0" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" background="light-dark(#ffffff, #121212)" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -182,7 +182,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="8NZLJJLRbzwpKAOwRTzS-33" parent="1" style="whiteSpace=wrap;html=1;fontSize=16;fillColor=#B9E0A5;strokeColor=#2D7600;fontColor=#006600;rounded=1;roundedPerimeter=1;arcSize=12;labelBackgroundColor=none;align=center;verticalAlign=middle;fontFamily=Helvetica;" value="&lt;b&gt;永豐API出場&lt;br&gt;&lt;/b&gt;" vertex="1">
+        <mxCell id="8NZLJJLRbzwpKAOwRTzS-33" parent="1" style="whiteSpace=wrap;html=1;fontSize=16;fillColor=#B9E0A5;strokeColor=#2D7600;fontColor=#006600;rounded=1;roundedPerimeter=1;arcSize=12;labelBackgroundColor=none;align=center;verticalAlign=middle;fontFamily=Helvetica;" value="&lt;b&gt;永豐API進場&lt;br&gt;&lt;/b&gt;" vertex="1">
           <mxGeometry height="60" width="205" x="183.5" y="1288" as="geometry" />
         </mxCell>
         <mxCell id="8NZLJJLRbzwpKAOwRTzS-60" edge="1" parent="1" source="8NZLJJLRbzwpKAOwRTzS-35" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;shape=filledEdge;endArrow=none;endFill=0;dashed=1;" target="8NZLJJLRbzwpKAOwRTzS-45">
@@ -291,7 +291,7 @@
             <mxPoint x="131" y="1849" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="xL3FalJam_Y3BHlI5D8w-4" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;rounded=1;strokeColor=#2D7600;align=center;verticalAlign=middle;arcSize=12;fontFamily=Helvetica;fontSize=16;fontColor=#006600;labelBackgroundColor=none;fillColor=#B9E0A5;roundedPerimeter=1;" value="&lt;b&gt;是否成功出場&lt;/b&gt;" vertex="1">
+        <mxCell id="xL3FalJam_Y3BHlI5D8w-4" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;rounded=1;strokeColor=#2D7600;align=center;verticalAlign=middle;arcSize=12;fontFamily=Helvetica;fontSize=16;fontColor=#006600;labelBackgroundColor=none;fillColor=#B9E0A5;roundedPerimeter=1;" value="&lt;b&gt;是否成功進場&lt;/b&gt;" vertex="1">
           <mxGeometry height="80" width="267" x="152" y="1381" as="geometry" />
         </mxCell>
         <mxCell id="xL3FalJam_Y3BHlI5D8w-14" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;strokeColor=#3333FF;strokeWidth=5;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;resizable=0;endArrow=classic;" target="A0G8jR73ZwTfONEZR6PC-32" value="">
@@ -382,7 +382,7 @@
         <mxCell id="irvqk7QyxF-4QTWJQMzv-31" edge="1" parent="1" source="irvqk7QyxF-4QTWJQMzv-25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="irvqk7QyxF-4QTWJQMzv-27">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="irvqk7QyxF-4QTWJQMzv-25" parent="1" style="whiteSpace=wrap;html=1;fontSize=16;fillColor=#B9E0A5;strokeColor=#2D7600;fontColor=#006600;rounded=1;roundedPerimeter=1;arcSize=12;labelBackgroundColor=none;align=center;verticalAlign=middle;fontFamily=Helvetica;" value="&lt;b&gt;永豐API進場&lt;br&gt;&lt;/b&gt;" vertex="1">
+        <mxCell id="irvqk7QyxF-4QTWJQMzv-25" parent="1" style="whiteSpace=wrap;html=1;fontSize=16;fillColor=#B9E0A5;strokeColor=#2D7600;fontColor=#006600;rounded=1;roundedPerimeter=1;arcSize=12;labelBackgroundColor=none;align=center;verticalAlign=middle;fontFamily=Helvetica;" value="&lt;b&gt;永豐API出場&lt;br&gt;&lt;/b&gt;" vertex="1">
           <mxGeometry height="60" width="205" x="781" y="1288" as="geometry" />
         </mxCell>
         <mxCell id="irvqk7QyxF-4QTWJQMzv-32" edge="1" parent="1" source="A0G8jR73ZwTfONEZR6PC-20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;strokeColor=#7F00FF;strokeWidth=6;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;endArrow=classic;curved=0;" target="8NZLJJLRbzwpKAOwRTzS-35">
@@ -425,7 +425,7 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="irvqk7QyxF-4QTWJQMzv-27" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;rounded=1;strokeColor=#2D7600;align=center;verticalAlign=middle;arcSize=12;fontFamily=Helvetica;fontSize=16;fontColor=#006600;labelBackgroundColor=none;fillColor=#B9E0A5;roundedPerimeter=1;" value="&lt;b&gt;是否成功進場&lt;/b&gt;" vertex="1">
+        <mxCell id="irvqk7QyxF-4QTWJQMzv-27" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;rounded=1;strokeColor=#2D7600;align=center;verticalAlign=middle;arcSize=12;fontFamily=Helvetica;fontSize=16;fontColor=#006600;labelBackgroundColor=none;fillColor=#B9E0A5;roundedPerimeter=1;" value="&lt;b&gt;是否成功出場&lt;/b&gt;" vertex="1">
           <mxGeometry height="80" width="267" x="757" y="1377" as="geometry" />
         </mxCell>
         <mxCell id="irvqk7QyxF-4QTWJQMzv-44" edge="1" parent="1" source="8NZLJJLRbzwpKAOwRTzS-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="irvqk7QyxF-4QTWJQMzv-43" value="">
