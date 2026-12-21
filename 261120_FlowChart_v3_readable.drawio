@@ -1,0 +1,562 @@
+<mxfile host="Electron">
+  <diagram name="台指期自動化交易與回測架構 v3 (易讀版)" id="QuantFlowV3Readable">
+    <mxGraphModel dx="572" dy="260" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="2300" pageHeight="2700" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title_banner" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#1E293B;strokeColor=#0F172A;fontColor=#FFFFFF;fontSize=18;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;台指期多空雙向自動化交易 &amp;amp; 回測系統架構圖 (v3)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px;font-weight:normal&quot;&gt;核心原則：單一事件佇列零併發 ｜ ROD 現價掛單 + 逾時主動 cancel_order ｜ Step 3 攔截所有掛單，安全區保證零未成交委託單&lt;/font&gt;" vertex="1">
+          <mxGeometry height="62" width="2145" x="20" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_box" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=14;fontStyle=1;fontColor=#334155;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="圖例 (責任分層與標記)" vertex="1">
+          <mxGeometry height="325" width="290" x="20" y="95" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_py" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="Python (外殼 / 佇列 / Log / 繪圖)" vertex="1">
+          <mxGeometry height="32" width="260" x="35" y="132" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_api" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;fontColor=#14532D;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="Shioaji API (行情 / 委託 / 帳務)" vertex="1">
+          <mxGeometry height="32" width="260" x="35" y="172" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_c" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="C 核心 (策略狀態機 / 模擬撮合)" vertex="1">
+          <mxGeometry height="32" width="260" x="35" y="212" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_pending" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=3;fontColor=#78350F;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="ROD 掛單管制 / 逾時主動撤單" vertex="1">
+          <mxGeometry height="32" width="260" x="35" y="252" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_risk" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=2;fontColor=#991B1B;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="硬風控 / 熔斷 / 異常保護" vertex="1">
+          <mxGeometry height="32" width="260" x="35" y="292" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_log" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontColor=#4C1D95;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="資料落地 / 離線報表與壓測" vertex="1">
+          <mxGeometry height="32" width="260" x="35" y="332" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_ret" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=2;dashed=1;fontColor=#334155;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="↺ 回 Step 1 (略過/等待，免跨區雜線)" vertex="1">
+          <mxGeometry height="32" width="260" x="35" y="372" as="geometry" />
+        </mxCell>
+        <mxCell id="note_queue" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FEFCE8;strokeColor=#CA8A04;strokeWidth=1.5;fontColor=#422006;fontSize=12;align=left;verticalAlign=top;spacing=10;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;1. 併發與佇列設計 (PriorityQueue)&lt;/b&gt;&lt;br&gt;• 單一輸入佇列取代手動 Mutex 鎖&lt;br&gt;• Callback 只記 get_ts 貼標籤丟入&lt;br&gt;• &lt;b&gt;優先權&lt;/b&gt;：0:回報 &amp;gt; 1:Timer &amp;gt; 2:Tick&lt;br&gt;• &lt;b&gt;慢速輸出&lt;/b&gt; (LINE) 拆獨立 Daemon 執行緒&lt;br&gt;→ 微秒喚醒、零 Race Condition、零死鎖" vertex="1">
+          <mxGeometry height="165" width="290" x="20" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="note_rod" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FEFCE8;strokeColor=#CA8A04;strokeWidth=1.5;fontColor=#422006;fontSize=12;align=left;verticalAlign=top;spacing=10;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;2. ROD 下單與逾時刪單規則&lt;/b&gt;&lt;br&gt;• &lt;b&gt;一般開平倉&lt;/b&gt;：ROD 現價掛單&lt;br&gt;• &lt;b&gt;主動撤單條件&lt;/b&gt;：逾時(&amp;gt;N秒) || 收盤/熔斷&lt;br&gt;&amp;nbsp;&amp;nbsp;|| 持倉急殺估虧破風控 (需已取 ordno)&lt;br&gt;• &lt;b&gt;嚴禁提前解鎖&lt;/b&gt;：呼叫 cancel_order 後&lt;br&gt;&amp;nbsp;&amp;nbsp;維持 Pending=True，等回報結案才解鎖&lt;br&gt;• &lt;b&gt;硬風控強制平倉&lt;/b&gt;：改用 &lt;b&gt;MKP + IOC&lt;/b&gt;&lt;br&gt;• &lt;b&gt;回報防重&lt;/b&gt;：以 event_id 去重" vertex="1">
+          <mxGeometry height="200" width="290" x="20" y="625" as="geometry" />
+        </mxCell>
+        <mxCell id="note_todo" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FEFCE8;strokeColor=#CA8A04;strokeWidth=1.5;fontColor=#422006;fontSize=12;align=left;verticalAlign=top;spacing=10;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;3. 實盤必備與系統配置&lt;/b&gt;&lt;br&gt;• LINE 非同步推播 (回測關閉；熔斷僅首報)&lt;br&gt;• 鬧鐘排程 (日盤/夜盤/週三結算日)&lt;br&gt;• Latency 奈秒級埋點與 qsize() 監控&lt;br&gt;• Heartbeat 靜默斷線偵測 &amp;amp; 自動對帳&lt;br&gt;• 資料目錄參數化 (本機 / BeeStation NAS)" vertex="1">
+          <mxGeometry height="165" width="290" x="20" y="845" as="geometry" />
+        </mxCell>
+        <mxCell id="note_perf" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FEFCE8;strokeColor=#CA8A04;strokeWidth=1.5;fontColor=#422006;fontSize=12;align=left;verticalAlign=top;spacing=10;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;4. 效能與除錯設計&lt;/b&gt;&lt;br&gt;• 第一版先用白盒規則跑通全鏈路，&lt;br&gt;&amp;nbsp;&amp;nbsp;再抽換為編譯成 C 的 ML/DL 模型&lt;br&gt;• 歷史清洗輸出固定寬度 .csv / .bin，&lt;br&gt;&amp;nbsp;&amp;nbsp;回測由 C 原生迴圈高速掃描&lt;br&gt;• LOG_LEVEL：除錯印 8 節點，壓測切 OFF" vertex="1">
+          <mxGeometry height="160" width="290" x="20" y="1030" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_init" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=14;fontStyle=1;fontColor=#334155;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="階段一：系統初始化與雙模式資料接入（Backtest vs. Live）" vertex="1">
+          <mxGeometry height="255" width="1700" x="390" y="95" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_loop" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;fillColor=#F0F9FF;strokeColor=#38BDF8;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=14;fontStyle=1;fontColor=#0369A1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&amp;nbsp; " vertex="1">
+          <mxGeometry height="560" width="1700" x="390" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="sub_exec" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;dashed=1;dashPattern=6 4;fillColor=#FFFFFF;strokeColor=#0284C7;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=13;fontStyle=1;fontColor=#0369A1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="回報處理區 [ORDER_EXEC]（唯一解鎖 Pending 出口）" vertex="1">
+          <mxGeometry height="400" width="455" x="410" y="510" as="geometry" />
+        </mxCell>
+        <mxCell id="sub_cancel" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;dashed=1;dashPattern=6 4;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=13;fontStyle=1;fontColor=#92400E;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="ROD 未成交掛單逾時 / 緊急主動撤單區" vertex="1">
+          <mxGeometry height="300" width="560" x="1510" y="610" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_safe" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=3;dashed=1;dashPattern=8 4;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=3;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=15;fontStyle=1;fontColor=#15803D;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="★ 階段三：紅框以下安全保證區（保證 Pending == False｜零未成交委託單）" vertex="1">
+          <mxGeometry height="1135" width="1700" x="390" y="955" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_post" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;dashed=1;dashPattern=6 4;fillColor=#FAF5FF;strokeColor=#9333EA;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fontSize=15;fontStyle=1;fontColor=#6B21A8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="階段四：Post-Run 回測績效分析 &amp;amp; 批次壓測模組（收盤 / EOF 後由 Python 讀取 4 份標準 CSV）" vertex="1">
+          <mxGeometry height="450" width="1700" x="390" y="2115" as="geometry" />
+        </mxCell>
+        <mxCell id="stress_container" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;dashed=1;dashPattern=6 4;fillColor=#FFF7ED;strokeColor=#EA580C;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fontSize=13;fontStyle=1;fontColor=#9A3412;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="外層批次壓測腳本 (重跑 N 次)" vertex="1">
+          <mxGeometry height="385" width="355" x="1710" y="2160" as="geometry" />
+        </mxCell>
+        <mxCell id="sys_init" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[SYS_INIT] 啟動初始化：讀取 Config / .env / 選擇執行模式 (Backtest vs. Live)" vertex="1">
+          <mxGeometry height="44" width="600" x="910" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="in_bt" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;dashed=1;fontColor=#14532D;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="回測入口：讀取歷史資料 (.csv / .bin)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;預清洗之歷史 Ticks / 1m KBars&lt;/font&gt;" vertex="1">
+          <mxGeometry height="66" width="330" x="650" y="222" as="geometry" />
+        </mxCell>
+        <mxCell id="in_live_init" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;fontColor=#14532D;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="實盤入口：鬧鐘檢查 + 開機帳務對帳&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;同步永豐真實倉位 / 成本 / 未成交單，防重啟裸倉&lt;br&gt;做多:[買]+1 [賣]0 ｜ 做空:[賣]-1 [買]0&lt;/font&gt;" vertex="1">
+          <mxGeometry height="68" width="430" x="1250" y="192" as="geometry" />
+        </mxCell>
+        <mxCell id="in_live_sub" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;fontColor=#14532D;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="永豐 API 即時訂閱 (TXFR1 Tick + Order/Deal Callback)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;背景執行緒收到即記 get_ts 貼標籤丟入 Queue&lt;/font&gt;" vertex="1">
+          <mxGeometry height="56" width="430" x="1250" y="278" as="geometry" />
+        </mxCell>
+        <mxCell id="heartbeat" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=2;fontColor=#991B1B;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="心跳逾時偵測 (Heartbeat)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;靜默斷線 → 自動重連 &amp;amp; 重新對帳&lt;/font&gt;" vertex="1">
+          <mxGeometry height="56" width="280" x="1775" y="278" as="geometry" />
+        </mxCell>
+        <mxCell id="event_queue" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="1. 讀取事件 (Single-Consumer PriorityQueue / CSV Reader)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;queue.get(timeout=0.2)：依序消費 0:回報 &amp;gt; 1:Timer &amp;gt; 2:行情 Tick&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="540" x="940" y="405" as="geometry" />
+        </mxCell>
+        <mxCell id="eof_close" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="收盤 / EOF 結算 &amp;amp; 關閉檔案&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;撤殘餘掛單 + 強制結算，離開迴圈&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="290" x="1765" y="405" as="geometry" />
+        </mxCell>
+        <mxCell id="event_type" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=3;fontColor=#1E3A8A;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="事件類型分流&lt;br&gt;(Event Dispatch)" vertex="1">
+          <mxGeometry height="72" width="240" x="1090" y="505" as="geometry" />
+        </mxCell>
+        <mxCell id="fill_check" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="回報解析 &amp;amp; 去重 (依 event_id 過濾)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;Submitted 時同步寫入委託書號 ordno (維持 Pending)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="52" width="415" x="430" y="545" as="geometry" />
+        </mxCell>
+        <mxCell id="fill_ok" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;fontColor=#14532D;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="成交 / 部分成交 (Filled / PartFilled)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;更新 pos (±qty) 與成本價&lt;br&gt;&lt;b&gt;全成交→解鎖&lt;/b&gt;｜&lt;b&gt;部分→維持 Pending&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="76" width="235" x="430" y="622" as="geometry" />
+        </mxCell>
+        <mxCell id="record_trade" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontColor=#4C1D95;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[RECORD_LOOP]&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;寫入 trades.csv&lt;br&gt;＋ 非同步 LINE 通知&lt;/font&gt;" vertex="1">
+          <mxGeometry height="76" width="155" x="690" y="622" as="geometry" />
+        </mxCell>
+        <mxCell id="cancel_ok" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=3;fontColor=#78350F;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="刪單確認 (Cancelled)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;確認剩餘未成交量 = 0 → &lt;b&gt;解鎖 Pending&lt;/b&gt; (保留已成交部位)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="66" width="415" x="430" y="722" as="geometry" />
+        </mxCell>
+        <mxCell id="fill_fail" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=2;fontColor=#991B1B;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="拒單失敗 (Failed)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;&lt;b&gt;解鎖 Pending&lt;/b&gt; ＋ 連錯計數 (達 3 次設 halted=True + LINE 警報)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="68" width="415" x="430" y="812" as="geometry" />
+        </mxCell>
+        <mxCell id="data_prep" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DBEAFE;strokeColor=#DC2626;strokeWidth=4;fontColor=#1E3A8A;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="2. 整理即時數據為 C 可視 Struct（紅框）&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;濾除 simtrade / 髒資料 / 休市空檔 / 換月標記 / 合成 1m, 5m K &amp;amp; OFI&lt;/font&gt;" vertex="1">
+          <mxGeometry height="72" width="440" x="990" y="615" as="geometry" />
+        </mxCell>
+        <mxCell id="ret_dirty" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=2;dashed=1;fontColor=#334155;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="↺ 回 Step 1&lt;br&gt;&lt;font style=&#39;font-size:10px;font-weight:normal&#39;&gt;髒資料丟棄&lt;/font&gt;" vertex="1">
+          <mxGeometry height="40" width="88" x="880" y="631" as="geometry" />
+        </mxCell>
+        <mxCell id="log_raw" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontColor=#4C1D95;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="持續寫入 Raw / K線 / Latency&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;raw_market_data, kbars, latency_log.csv&lt;br&gt;(供 Fig 8, 9, 10)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="70" width="290" x="1510" y="505" as="geometry" />
+        </mxCell>
+        <mxCell id="pending_gate" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=4;fontColor=#78350F;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[PENDING_GATE] 3. 有未成交掛單？&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;(Pending == True / 部分成交 / 刪單確認中)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="96" width="440" x="990" y="750" as="geometry" />
+        </mxCell>
+        <mxCell id="cancel_check" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=4;fontColor=#78350F;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="3a. 需主動撤單？&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;逾時(&amp;gt;N秒) || 收盤/熔斷 || 急殺估虧破風控&lt;br&gt;(且已有 ordno &amp;amp;&amp;amp; cancel_sent==False)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="104" width="340" x="1530" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="ret_wait_fill" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=2;dashed=1;fontColor=#334155;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="↺ 回 Step 1&lt;br&gt;&lt;font style=&#39;font-size:10px;font-weight:normal&#39;&gt;續等回報&lt;/font&gt;" vertex="1">
+          <mxGeometry height="40" width="115" x="1935" y="682" as="geometry" />
+        </mxCell>
+        <mxCell id="do_cancel" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=3;fontColor=#78350F;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="3b. 主動呼叫 api.cancel_order(trade)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;撤銷全部或剩餘量；設 cancel_sent = True&lt;br&gt;&lt;b&gt;※ 維持 Pending 鎖定，等回報結案才解鎖！&lt;/b&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="80" width="330" x="1535" y="800" as="geometry" />
+        </mxCell>
+        <mxCell id="equity_calc" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="4. 盤中動態權益數 &amp;amp; 最低點即時重算&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;更新浮動損益、安全緩衝與風險指標 (保證無未成交單干擾)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="62" width="450" x="985" y="1005" as="geometry" />
+        </mxCell>
+        <mxCell id="log_eq" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontColor=#4C1D95;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="持續寫入盤中權益軌跡&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;equity_curve.csv (含 intraday_min)&lt;br&gt;(供 Fig 2, 4, 7)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="62" width="290" x="1545" y="1005" as="geometry" />
+        </mxCell>
+        <mxCell id="risk_global" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=3;fontColor=#991B1B;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[RISK_GUARD] 5. 最高優先級硬風控&lt;br&gt;(單日虧損熔斷 || 臨近當沖收盤)？" vertex="1">
+          <mxGeometry height="86" width="470" x="975" y="1105" as="geometry" />
+        </mxCell>
+        <mxCell id="risk_pos_q" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=3;fontColor=#991B1B;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="5a. 設 halted=True (首次發警報)&lt;br&gt;目前 pos 不等於 0？" vertex="1">
+          <mxGeometry height="86" width="290" x="1545" y="1105" as="geometry" />
+        </mxCell>
+        <mxCell id="ret_empty_risk" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=2;dashed=1;fontColor=#334155;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="↺ 回 Step 1&lt;br&gt;&lt;font style=&#39;font-size:10px;font-weight:normal&#39;&gt;空手不動作&lt;/font&gt;" vertex="1">
+          <mxGeometry height="40" width="125" x="1910" y="1128" as="geometry" />
+        </mxCell>
+        <mxCell id="risk_margin" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=3;fontColor=#991B1B;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[RISK_GUARD] 6. 交易硬風控&lt;br&gt;pos 不等於 0 &amp;amp;&amp;amp; 跌破維持保證金？" vertex="1">
+          <mxGeometry height="86" width="470" x="975" y="1230" as="geometry" />
+        </mxCell>
+        <mxCell id="force_close" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=2;fontColor=#991B1B;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="強制平倉訊號 (MKP + IOC)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;鎖定今日禁開新倉 (halted=True) ＋ LINE 緊急警報&lt;/font&gt;" vertex="1">
+          <mxGeometry height="66" width="310" x="1545" y="1240" as="geometry" />
+        </mxCell>
+        <mxCell id="ready_gate" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=3;fontColor=#1E3A8A;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[DATA_READY] 7. 策略 Ready 閘門&lt;br&gt;暖機完成 &amp;amp; K棒封口 &amp;amp; 未過期 &amp;amp; 未熔斷 (halted==False)？" vertex="1">
+          <mxGeometry height="88" width="510" x="955" y="1355" as="geometry" />
+        </mxCell>
+        <mxCell id="ret_not_ready" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=2;dashed=1;fontColor=#334155;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="↺ 回 Step 1&lt;br&gt;&lt;font style=&#39;font-size:10px;font-weight:normal&#39;&gt;暖機 / 未封口 / 已熔斷&lt;/font&gt;" vertex="1">
+          <mxGeometry height="44" width="175" x="695" y="1377" as="geometry" />
+        </mxCell>
+        <mxCell id="pos_check" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[POS_CHECK] 8. 持倉狀態分流&lt;br&gt;(pos == 0 空手 / &amp;gt;0 持多 / &amp;lt;0 持空)" vertex="1">
+          <mxGeometry height="82" width="320" x="1050" y="1485" as="geometry" />
+        </mxCell>
+        <mxCell id="entry_judge" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[STRATEGIC_JUDGMENT] 開倉策略判斷&lt;br&gt;+ Cooldown 冷靜期 + Pre-trade 保證金檢查" vertex="1">
+          <mxGeometry height="82" width="360" x="585" y="1600" as="geometry" />
+        </mxCell>
+        <mxCell id="ret_entry_no" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=2;dashed=1;fontColor=#334155;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="↺ 回 Step 1&lt;br&gt;&lt;font style=&#39;font-size:10px;font-weight:normal&#39;&gt;空手觀望&lt;/font&gt;" vertex="1">
+          <mxGeometry height="40" width="115" x="415" y="1621" as="geometry" />
+        </mxCell>
+        <mxCell id="entry_long_q" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="做多訊號？" vertex="1">
+          <mxGeometry height="68" width="180" x="675" y="1715" as="geometry" />
+        </mxCell>
+        <mxCell id="act_buy1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[ACTION_SIGNAL]&lt;br&gt;Buy in First step.&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;買進開多 (ROD 現價)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="195" x="540" y="1815" as="geometry" />
+        </mxCell>
+        <mxCell id="act_sell1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[ACTION_SIGNAL]&lt;br&gt;Sell in First step.&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;賣出開空 (ROD 現價)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="195" x="795" y="1815" as="geometry" />
+        </mxCell>
+        <mxCell id="hold_long_q" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="目前持多單？&lt;br&gt;(pos &amp;gt; 0)" vertex="1">
+          <mxGeometry height="76" width="210" x="1455" y="1603" as="geometry" />
+        </mxCell>
+        <mxCell id="exit_long_judge" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[STRATEGIC_JUDGMENT]&lt;br&gt;多單出場 / 停損 / 移動停利？" vertex="1">
+          <mxGeometry height="78" width="260" x="1240" y="1710" as="geometry" />
+        </mxCell>
+        <mxCell id="ret_hold_long" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=2;dashed=1;fontColor=#334155;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="↺ 回 Step 1&lt;br&gt;&lt;font style=&#39;font-size:10px;font-weight:normal&#39;&gt;多單續抱&lt;/font&gt;" vertex="1">
+          <mxGeometry height="40" width="115" x="1070" y="1729" as="geometry" />
+        </mxCell>
+        <mxCell id="exit_short_judge" parent="1" style="rhombus;whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[STRATEGIC_JUDGMENT]&lt;br&gt;空單出場 / 停損 / 移動停利？" vertex="1">
+          <mxGeometry height="78" width="260" x="1620" y="1710" as="geometry" />
+        </mxCell>
+        <mxCell id="ret_hold_short" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=2;dashed=1;fontColor=#334155;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="↺ 回 Step 1&lt;br&gt;&lt;font style=&#39;font-size:10px;font-weight:normal&#39;&gt;空單續抱&lt;/font&gt;" vertex="1">
+          <mxGeometry height="40" width="115" x="1915" y="1729" as="geometry" />
+        </mxCell>
+        <mxCell id="act_sell2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[ACTION_SIGNAL]&lt;br&gt;Sell in Second step.&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;賣出平多 (ROD 現價)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="195" x="1272" y="1815" as="geometry" />
+        </mxCell>
+        <mxCell id="act_buy2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="[ACTION_SIGNAL]&lt;br&gt;Buy in Second step.&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;買進平空 (ROD 現價)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="195" x="1652" y="1815" as="geometry" />
+        </mxCell>
+        <mxCell id="exec_adapter" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="9. 標記 Pending = True (記 trade / sent_ts / cancel_sent=False) &amp;amp; Broker Adapter&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;防呆：平倉指令若 pos==0 拒送報錯；依執行模式切換 C 本地模擬撮合或永豐 API&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="660" x="880" y="1920" as="geometry" />
+        </mxCell>
+        <mxCell id="exec_sim" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F3E8FF;strokeColor=#7E22CE;strokeWidth=2;fontColor=#4C1D95;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="回測模式：C 本地模擬撮合器 (模擬 ROD 撮合 / 逾時)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;加滑價 + 模擬延遲 + 扣稅費 → 推回模擬委託/成交/刪單事件&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="480" x="580" y="2010" as="geometry" />
+        </mxCell>
+        <mxCell id="exec_live" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;fontColor=#14532D;fontSize=13;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="實盤模式：永豐 Shioaji API 下單 (ROD 現價 / 強平 MKP+IOC)&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;非同步送單 (遵守 Rate Limit) ＋ 記錄送單時間 → 回主迴圈等回報&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="490" x="1360" y="2010" as="geometry" />
+        </mxCell>
+        <mxCell id="csv_trades" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontColor=#4C1D95;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="trades.csv&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;(逐筆進出場與淨利)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="48" width="290" x="420" y="2165" as="geometry" />
+        </mxCell>
+        <mxCell id="csv_eq" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontColor=#4C1D95;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="equity_curve.csv&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;(盤中權益與保證金)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="48" width="290" x="740" y="2165" as="geometry" />
+        </mxCell>
+        <mxCell id="csv_mkt" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontColor=#4C1D95;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="raw_market_data &amp;amp; kbars.csv&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;(原始 Tick 與 1m/5m K)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="48" width="290" x="1060" y="2165" as="geometry" />
+        </mxCell>
+        <mxCell id="csv_lat" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontColor=#4C1D95;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="latency_log.csv&lt;br&gt;&lt;font style=&#39;font-size:11px;font-weight:normal&#39;&gt;(各階段奈秒延遲埋點)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="48" width="290" x="1380" y="2165" as="geometry" />
+        </mxCell>
+        <mxCell id="fig1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontColor=#1E293B;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 1. 進出場時間圖&lt;/b&gt;&lt;br&gt;- 進出場時間/價格/口數/稅費/滑價&lt;br&gt;- 單筆淨利 &amp;amp; 持倉時間&lt;br&gt;&lt;i&gt;[來源: trades.csv]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="92" width="290" x="420" y="2235" as="geometry" />
+        </mxCell>
+        <mxCell id="fig2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontColor=#1E293B;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 2. 最大連續虧損 (MDD)&lt;/b&gt;&lt;br&gt;- 權益曲線 &amp;amp; Peak 追蹤&lt;br&gt;- 時段區間內最大虧損回撤&lt;br&gt;&lt;i&gt;[來源: equity_curve.csv]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="92" width="290" x="740" y="2235" as="geometry" />
+        </mxCell>
+        <mxCell id="fig3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontColor=#1E293B;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 3. 勝率與盈虧比&lt;/b&gt;&lt;br&gt;- 勝率：獲利筆數 / 總交易筆數&lt;br&gt;- 盈虧比：總獲利 : 總虧損&lt;br&gt;&lt;i&gt;[來源: trades.csv]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="92" width="290" x="1060" y="2235" as="geometry" />
+        </mxCell>
+        <mxCell id="fig4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontColor=#1E293B;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 4. 強制平倉風險指標&lt;/b&gt;&lt;br&gt;- 盤中權益數最低點監控軌跡&lt;br&gt;- 原始 / 維持保證金警戒線&lt;br&gt;&lt;i&gt;[來源: equity_curve.csv]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="92" width="290" x="1380" y="2235" as="geometry" />
+        </mxCell>
+        <mxCell id="fig7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontColor=#1E293B;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 7. 年化報酬率&lt;/b&gt;&lt;br&gt;- 累計報酬與年化 CAGR&lt;br&gt;- 分期績效統計&lt;br&gt;&lt;i&gt;[來源: trades + equity_curve]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="92" width="290" x="420" y="2350" as="geometry" />
+        </mxCell>
+        <mxCell id="fig8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontColor=#1E293B;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 8. Tick 驗證&lt;/b&gt;&lt;br&gt;- 原始 Tick 重組核對 1/5 分 K&lt;br&gt;- Get 真實時間 vs. 盤中延遲&lt;br&gt;&lt;i&gt;[來源: raw/kbars + latency_log]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="92" width="290" x="740" y="2350" as="geometry" />
+        </mxCell>
+        <mxCell id="fig9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontColor=#1E293B;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 9. Latency 分析&lt;/b&gt;&lt;br&gt;- 接收/特徵/推論/下單各段耗時&lt;br&gt;- P50/P95/P99 與波動度關聯&lt;br&gt;&lt;i&gt;[來源: latency_log.csv]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="92" width="290" x="1060" y="2350" as="geometry" />
+        </mxCell>
+        <mxCell id="fig10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontColor=#1E293B;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 10. K 線圖&lt;/b&gt;&lt;br&gt;- 1 分 K / 5 分 K 蠟燭圖與量能&lt;br&gt;- 疊加進出場點與策略指標&lt;br&gt;&lt;i&gt;[來源: kbars + trades.csv]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="92" width="290" x="1380" y="2350" as="geometry" />
+        </mxCell>
+        <mxCell id="fig5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFEDD5;strokeColor=#EA580C;strokeWidth=1.5;fontColor=#7C2D12;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 5. 滑價敏感度分析&lt;/b&gt;&lt;br&gt;- 批次掃描滑價 0, 1, 2, 3, 5, 8 點&lt;br&gt;- 觀察淨利、勝率與 MDD 衰退曲線&lt;br&gt;&lt;i&gt;[來源: sensitivity_summary.csv]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="115" width="315" x="1730" y="2235" as="geometry" />
+        </mxCell>
+        <mxCell id="fig6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFEDD5;strokeColor=#EA580C;strokeWidth=1.5;fontColor=#7C2D12;fontSize=12;align=left;spacingLeft=10;spacingRight=8;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="&lt;b&gt;Figure 6. 訊號延遲測試&lt;/b&gt;&lt;br&gt;- 強制遞延 0~3 Bar / 50~500ms 撮合&lt;br&gt;- 檢驗策略是否依賴零延遲成交&lt;br&gt;&lt;i&gt;[來源: delay_summary.csv]&lt;/i&gt;" vertex="1">
+          <mxGeometry height="115" width="315" x="1730" y="2375" as="geometry" />
+        </mxCell>
+        <mxCell id="post_line" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontColor=#4C1D95;fontSize=12;fontStyle=1;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;" value="收盤每日績效摘要 → 非同步 LINE 通知（獨立 Daemon 執行緒，實盤限定）" vertex="1">
+          <mxGeometry height="48" width="1250" x="420" y="2475" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_1" edge="1" parent="1" source="sys_init" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="in_bt" value="回測模式">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1030" y="192" />
+              <mxPoint x="815" y="192" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_2" edge="1" parent="1" source="sys_init" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="in_live_init" value="實盤 / 模擬模式">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1390" y="182" />
+              <mxPoint x="1465" y="182" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_3" edge="1" parent="1" source="in_live_init" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="in_live_sub" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_4" edge="1" parent="1" source="in_live_sub" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#DC2626;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="heartbeat" value="靜默逾時">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_5" edge="1" parent="1" source="heartbeat" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#DC2626;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="in_live_init" value="重連對帳">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1915" y="226" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_6" edge="1" parent="1" source="in_bt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.22;entryY=0;entryDx=0;entryDy=0;" target="event_queue" value="逐筆餵入">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="815" y="385" />
+              <mxPoint x="1059" y="385" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_7" edge="1" parent="1" source="in_live_sub" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.78;entryY=0;entryDx=0;entryDy=0;" target="event_queue" value="推送事件">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1465" y="385" />
+              <mxPoint x="1361" y="385" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_8" edge="1" parent="1" source="event_queue" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#64748B;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="eof_close" value="EOF / 收盤">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_9" edge="1" parent="1" source="eof_close" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#7C3AED;dashed=1;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.12;entryDx=0;entryDy=0;" target="zone_post" value="進入離線分析">
+          <mxGeometry relative="1" x="-0.75" as="geometry">
+            <Array as="points">
+              <mxPoint x="2155" y="435" />
+              <mxPoint x="2155" y="2169" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_10" edge="1" parent="1" source="event_queue" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="event_type" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_11" edge="1" parent="1" source="event_type" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="fill_check" value="0: 委託 / 成交 / 刪單回報">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="950" y="541" />
+              <mxPoint x="950" y="571" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_12" edge="1" parent="1" source="fill_check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.28;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="fill_ok" value="成交">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_13" edge="1" parent="1" source="fill_ok" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="record_trade" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_14" edge="1" parent="1" source="fill_check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#D97706;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cancel_ok" value="刪單">
+          <mxGeometry relative="1" x="-0.55" as="geometry">
+            <Array as="points">
+              <mxPoint x="418" y="563" />
+              <mxPoint x="418" y="755" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_15" edge="1" parent="1" source="fill_check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#DC2626;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="fill_fail" value="拒單">
+          <mxGeometry relative="1" x="0.65" as="geometry">
+            <Array as="points">
+              <mxPoint x="402" y="581" />
+              <mxPoint x="402" y="846" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_16" edge="1" parent="1" source="sub_exec" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#64748B;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.32;entryDx=0;entryDy=0;" target="event_queue" value="回報結案 / 解鎖回主迴圈">
+          <mxGeometry relative="1" x="-0.1" as="geometry">
+            <Array as="points">
+              <mxPoint x="362" y="710" />
+              <mxPoint x="362" y="424" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_17" edge="1" parent="1" source="event_type" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#D97706;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cancel_check" value="1: 定時 Timer (若 Pending=True)">
+          <mxGeometry relative="1" x="-0.15" as="geometry">
+            <Array as="points">
+              <mxPoint x="1455" y="541" />
+              <mxPoint x="1455" y="595" />
+              <mxPoint x="1700" y="595" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_18" edge="1" parent="1" source="event_type" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="data_prep" value="2: 行情 Tick / K棒">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_19" edge="1" parent="1" source="data_prep" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#64748B;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="ret_dirty" value="不合法">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_20" edge="1" parent="1" source="data_prep" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#7C3AED;dashed=1;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.2;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="log_raw" value="逐筆落地">
+          <mxGeometry relative="1" x="-0.2" as="geometry">
+            <Array as="points">
+              <mxPoint x="1475" y="629" />
+              <mxPoint x="1475" y="540" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_21" edge="1" parent="1" source="data_prep" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="pending_gate" value="合法行情">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_22" edge="1" parent="1" source="pending_gate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#D97706;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cancel_check" value="YES (有未成交掛單)">
+          <mxGeometry relative="1" x="-0.35" as="geometry">
+            <Array as="points">
+              <mxPoint x="1475" y="798" />
+              <mxPoint x="1475" y="702" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_23" edge="1" parent="1" source="cancel_check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#64748B;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ret_wait_fill" value="NO">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_24" edge="1" parent="1" source="cancel_check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#D97706;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="do_cancel" value="YES (主動撤單)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_25" edge="1" parent="1" source="do_cancel" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#D97706;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.94;entryY=1;entryDx=0;entryDy=0;" target="event_queue" value="維持 Pending 等刪單回報">
+          <mxGeometry relative="1" x="-0.55" as="geometry">
+            <Array as="points">
+              <mxPoint x="2108" y="840" />
+              <mxPoint x="2108" y="480" />
+              <mxPoint x="1448" y="480" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_26" edge="1" parent="1" source="pending_gate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="equity_calc" value="NO (零未成交單，進入安全區！)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_27" edge="1" parent="1" source="equity_calc" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#7C3AED;dashed=1;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="log_eq" value="盤中軌跡">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_28" edge="1" parent="1" source="equity_calc" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="risk_global" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_29" edge="1" parent="1" source="risk_global" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#DC2626;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="risk_pos_q" value="YES">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_30" edge="1" parent="1" source="risk_pos_q" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#64748B;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ret_empty_risk" value="NO">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_31" edge="1" parent="1" source="risk_pos_q" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#DC2626;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="force_close" value="YES (有持倉)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_32" edge="1" parent="1" source="risk_global" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="risk_margin" value="NO">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_33" edge="1" parent="1" source="risk_margin" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#DC2626;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="force_close" value="YES (觸發斷頭)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_34" edge="1" parent="1" source="risk_margin" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="ready_gate" value="NO (安全)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_35" edge="1" parent="1" source="force_close" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#DC2626;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="exec_adapter" value="強制平倉 (MKP+IOC)">
+          <mxGeometry relative="1" x="0.15" as="geometry">
+            <Array as="points">
+              <mxPoint x="2060" y="1273" />
+              <mxPoint x="2060" y="1949" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_36" edge="1" parent="1" source="ready_gate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#64748B;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="ret_not_ready" value="NO">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_37" edge="1" parent="1" source="ready_gate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="pos_check" value="YES (完全就緒)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_38" edge="1" parent="1" source="pos_check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="entry_judge" value="NO (空手)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="765" y="1526" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_39" edge="1" parent="1" source="pos_check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#EA580C;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="hold_long_q" value="YES (持倉中)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1560" y="1526" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_40" edge="1" parent="1" source="entry_judge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#64748B;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="ret_entry_no" value="NO">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_41" edge="1" parent="1" source="entry_judge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="entry_long_q" value="YES">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_42" edge="1" parent="1" source="entry_long_q" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="act_buy1" value="YES (多)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="637" y="1749" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_43" edge="1" parent="1" source="entry_long_q" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="act_sell1" value="NO (空)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="892" y="1749" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_44" edge="1" parent="1" source="hold_long_q" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#EA580C;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="exit_long_judge" value="YES (持多)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1370" y="1641" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_45" edge="1" parent="1" source="hold_long_q" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#EA580C;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="exit_short_judge" value="NO (持空)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1750" y="1641" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_46" edge="1" parent="1" source="exit_long_judge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#64748B;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="ret_hold_long" value="NO">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_47" edge="1" parent="1" source="exit_short_judge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#64748B;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ret_hold_short" value="NO">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_48" edge="1" parent="1" source="exit_long_judge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#EA580C;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="act_sell2" value="YES (平多)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_49" edge="1" parent="1" source="exit_short_judge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#EA580C;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="act_buy2" value="YES (平空)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_50" edge="1" parent="1" source="act_buy1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.12;entryY=0;entryDx=0;entryDy=0;" target="exec_adapter" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="637" y="1898" />
+              <mxPoint x="959" y="1898" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_51" edge="1" parent="1" source="act_sell1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.35;entryY=0;entryDx=0;entryDy=0;" target="exec_adapter" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="892" y="1898" />
+              <mxPoint x="1111" y="1898" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_52" edge="1" parent="1" source="act_sell2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#EA580C;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.65;entryY=0;entryDx=0;entryDy=0;" target="exec_adapter" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1370" y="1898" />
+              <mxPoint x="1309" y="1898" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_53" edge="1" parent="1" source="act_buy2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#EA580C;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.88;entryY=0;entryDx=0;entryDy=0;" target="exec_adapter" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1750" y="1898" />
+              <mxPoint x="1461" y="1898" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_54" edge="1" parent="1" source="exec_adapter" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="exec_sim" value="回測模式">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1045" y="1992" />
+              <mxPoint x="820" y="1992" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_55" edge="1" parent="1" source="exec_adapter" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#EA580C;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="exec_live" value="實盤模式">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1375" y="1992" />
+              <mxPoint x="1605" y="1992" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_56" edge="1" parent="1" source="exec_sim" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#2563EB;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.68;entryDx=0;entryDy=0;" target="event_queue" value="回傳模擬委託 / 成交 / 刪單事件">
+          <mxGeometry relative="1" x="-0.35" as="geometry">
+            <Array as="points">
+              <mxPoint x="335" y="2040" />
+              <mxPoint x="335" y="446" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_57" edge="1" parent="1" source="exec_live" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=3;strokeColor=#EA580C;endArrow=classic;fontSize=12;fontStyle=1;labelBackgroundColor=#ffffff;fontFamily=Microsoft JhengHei,PingFang TC,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.88;entryY=1;entryDx=0;entryDy=0;" target="event_queue" value="非同步等待永豐回報 (ROD / MKP)">
+          <mxGeometry relative="1" x="-0.35" as="geometry">
+            <Array as="points">
+              <mxPoint x="2130" y="2040" />
+              <mxPoint x="2130" y="492" />
+              <mxPoint x="1415" y="492" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
